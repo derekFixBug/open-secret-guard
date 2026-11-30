@@ -529,6 +529,39 @@ func TestAllowlistSuggestionTextIncludesOnlyReviewableFields(t *testing.T) {
 	}
 }
 
+func TestAllowlistSuggestionTextExplainsTruncation(t *testing.T) {
+	report := scanner.Report{
+		TotalFindings:     4,
+		FindingsTruncated: true,
+		Findings:          []scanner.Finding{{RuleID: "github-token", Path: "config/.env", Line: 4}},
+	}
+	if got := allowlistSuggestionText(report, ""); !strings.Contains(got, "Showing first 1 of 4 findings") {
+		t.Fatalf("suggestions should explain truncation:\n%s", got)
+	}
+}
+
+func TestAllowlistSuggestionJSONIncludesTruncationMetadata(t *testing.T) {
+	report := scanner.Report{
+		TotalFindings:     4,
+		FindingsTruncated: true,
+		Findings:          []scanner.Finding{{RuleID: "github-token", Path: "config/.env", Line: 4}},
+	}
+	output, err := allowlistSuggestionJSON(report, "")
+	if err != nil {
+		t.Fatalf("build JSON suggestions: %v", err)
+	}
+	var result struct {
+		TotalFindings     int  `json:"total_findings"`
+		FindingsTruncated bool `json:"findings_truncated"`
+	}
+	if err := json.Unmarshal([]byte(output), &result); err != nil {
+		t.Fatalf("decode JSON suggestions: %v\n%s", err, output)
+	}
+	if result.TotalFindings != 4 || !result.FindingsTruncated {
+		t.Fatalf("unexpected truncation metadata: %#v", result)
+	}
+}
+
 func TestAllowlistSuggestionTextExplainsNoFindings(t *testing.T) {
 	suggestions := allowlistSuggestionText(scanner.Report{}, "")
 	if !strings.Contains(suggestions, "# No findings to suggest.") {
@@ -607,6 +640,17 @@ func TestSummaryReportIncludesCountsWithoutMatches(t *testing.T) {
 	}
 }
 
+func TestSummaryTextExplainsTruncatedFindings(t *testing.T) {
+	report := scanner.Report{
+		TotalFindings:     5,
+		FindingsTruncated: true,
+		Findings:          []scanner.Finding{{RuleID: "github-token", Severity: "high"}, {RuleID: "private-key", Severity: "critical"}},
+	}
+	if got := summaryText(report); !strings.Contains(got, "Findings: 2 shown of 5 total (truncated)") {
+		t.Fatalf("summary should explain truncation:\n%s", got)
+	}
+}
+
 func TestSummaryJSONIncludesAggregateCountsWithoutPathsOrMatches(t *testing.T) {
 	report := scanner.Report{
 		ScannedFiles: 3,
@@ -632,6 +676,36 @@ func TestSummaryJSONIncludesAggregateCountsWithoutPathsOrMatches(t *testing.T) {
 		if strings.Contains(output, forbidden) {
 			t.Fatalf("JSON summary must not contain %q: %s", forbidden, output)
 		}
+	}
+}
+
+func TestSummaryJSONReportsTruncatedFindings(t *testing.T) {
+	report := scanner.Report{
+		TotalFindings:     5,
+		FindingsTruncated: true,
+		Findings:          []scanner.Finding{{RuleID: "github-token", Severity: "high"}},
+	}
+	output, err := summaryJSON(report)
+	if err != nil {
+		t.Fatalf("build JSON summary: %v", err)
+	}
+	var summary scanSummary
+	if err := json.Unmarshal([]byte(output), &summary); err != nil {
+		t.Fatalf("decode JSON summary: %v\n%s", err, output)
+	}
+	if summary.Findings != 1 || summary.TotalFindings != 5 || !summary.FindingsTruncated {
+		t.Fatalf("unexpected truncation metadata: %#v", summary)
+	}
+}
+
+func TestMarkdownReportExplainsTruncatedFindings(t *testing.T) {
+	report := scanner.Report{
+		TotalFindings:     4,
+		FindingsTruncated: true,
+		Findings:          []scanner.Finding{{RuleID: "github-token", Severity: "high"}},
+	}
+	if got := markdownReportText(report); !strings.Contains(got, "Showing 1 of 4 findings") {
+		t.Fatalf("markdown should explain truncation:\n%s", got)
 	}
 }
 
@@ -898,6 +972,9 @@ func TestLimitReportFindingsTruncatesSortedFindings(t *testing.T) {
 	if limited.Findings[0].RuleID != "github-token" || limited.Findings[1].RuleID != "gitlab-token" {
 		t.Fatalf("expected the first findings in sorted order, got %#v", limited.Findings)
 	}
+	if limited.TotalFindings != 3 || !limited.FindingsTruncated {
+		t.Fatalf("expected truncation metadata, got %#v", limited)
+	}
 }
 
 func TestLimitReportFindingsKeepsAllWhenUnset(t *testing.T) {
@@ -912,6 +989,9 @@ func TestLimitReportFindingsKeepsAllWhenUnset(t *testing.T) {
 	}
 	if len(limited.Findings) != 2 {
 		t.Fatalf("expected all findings, got %d", len(limited.Findings))
+	}
+	if limited.TotalFindings != 0 || limited.FindingsTruncated {
+		t.Fatalf("unexpected truncation metadata: %#v", limited)
 	}
 }
 

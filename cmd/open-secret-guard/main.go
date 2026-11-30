@@ -358,6 +358,7 @@ func runAllowlistSuggest(args []string) error {
 	if err != nil {
 		return err
 	}
+	warnIfFindingsTruncated(report)
 
 	if *format == "json" {
 		output, err := allowlistSuggestionJSON(report, expiry)
@@ -702,6 +703,7 @@ func runScan(args []string) error {
 	if err != nil {
 		return err
 	}
+	warnIfFindingsTruncated(report)
 
 	switch *format {
 	case "text":
@@ -1107,8 +1109,16 @@ func limitReportFindings(report scanner.Report, maxFindings int) (scanner.Report
 	if maxFindings == 0 || len(report.Findings) <= maxFindings {
 		return report, nil
 	}
+	report.TotalFindings = len(report.Findings)
+	report.FindingsTruncated = true
 	report.Findings = report.Findings[:maxFindings]
 	return report, nil
+}
+
+func warnIfFindingsTruncated(report scanner.Report) {
+	if report.FindingsTruncated {
+		fmt.Fprintf(os.Stderr, "open-secret-guard: showing %d of %d findings due to -max-findings\n", len(report.Findings), report.TotalFindings)
+	}
 }
 
 func filterReportByProvider(report scanner.Report, providerFilter string) (scanner.Report, error) {
@@ -1178,7 +1188,11 @@ func printTextReport(report scanner.Report) {
 		return
 	}
 
-	fmt.Printf("Found %d likely secret(s):\n\n", len(report.Findings))
+	if report.FindingsTruncated {
+		fmt.Printf("Found %d likely secret(s), showing first %d:\n\n", report.TotalFindings, len(report.Findings))
+	} else {
+		fmt.Printf("Found %d likely secret(s):\n\n", len(report.Findings))
+	}
 	for _, finding := range report.Findings {
 		fmt.Printf("%s:%d:%d [%s] %s\n", finding.Path, finding.Line, finding.Column, finding.Severity, finding.RuleID)
 		fmt.Printf("  %s\n", finding.Message)
@@ -1381,6 +1395,9 @@ func allowlistSuggestionText(report scanner.Report, expiresOn string) string {
 	if expiresOn != "" {
 		lines = append(lines, fmt.Sprintf("# Suggested entries expire on %s.", expiresOn))
 	}
+	if report.FindingsTruncated {
+		lines = append(lines, fmt.Sprintf("# Showing first %d of %d findings; output was truncated by -max-findings.", len(report.Findings), report.TotalFindings))
+	}
 	for _, finding := range report.Findings {
 		line := fmt.Sprintf("%s %s %d", finding.RuleID, finding.Path, finding.Line)
 		if expiresOn != "" {
@@ -1412,8 +1429,14 @@ func allowlistSuggestionJSON(report scanner.Report, expiresOn string) (string, e
 		})
 	}
 	output, err := json.MarshalIndent(struct {
-		Suggestions []suggestion `json:"suggestions"`
-	}{Suggestions: suggestions}, "", "  ")
+		Suggestions       []suggestion `json:"suggestions"`
+		TotalFindings     int          `json:"total_findings,omitempty"`
+		FindingsTruncated bool         `json:"findings_truncated,omitempty"`
+	}{
+		Suggestions:       suggestions,
+		TotalFindings:     report.TotalFindings,
+		FindingsTruncated: report.FindingsTruncated,
+	}, "", "  ")
 	if err != nil {
 		return "", err
 	}
@@ -1432,6 +1455,9 @@ func summaryText(report scanner.Report) string {
 		fmt.Sprintf("Scanned files: %d", report.ScannedFiles),
 		fmt.Sprintf("Skipped files: %d", report.SkippedFiles),
 		fmt.Sprintf("Findings: %d", len(report.Findings)),
+	}
+	if report.FindingsTruncated {
+		lines[2] = fmt.Sprintf("Findings: %d shown of %d total (truncated)", len(report.Findings), report.TotalFindings)
 	}
 
 	if len(report.Findings) == 0 {
@@ -1460,12 +1486,14 @@ func summaryText(report scanner.Report) string {
 }
 
 type scanSummary struct {
-	ScannedFiles int            `json:"scannedFiles"`
-	SkippedFiles int            `json:"skippedFiles"`
-	Findings     int            `json:"findings"`
-	BySeverity   map[string]int `json:"bySeverity"`
-	ByProvider   map[string]int `json:"byProvider"`
-	ByRule       map[string]int `json:"byRule"`
+	ScannedFiles      int            `json:"scannedFiles"`
+	SkippedFiles      int            `json:"skippedFiles"`
+	Findings          int            `json:"findings"`
+	TotalFindings     int            `json:"totalFindings,omitempty"`
+	FindingsTruncated bool           `json:"findingsTruncated,omitempty"`
+	BySeverity        map[string]int `json:"bySeverity"`
+	ByProvider        map[string]int `json:"byProvider"`
+	ByRule            map[string]int `json:"byRule"`
 }
 
 func summaryJSON(report scanner.Report) (string, error) {
@@ -1474,12 +1502,14 @@ func summaryJSON(report scanner.Report) (string, error) {
 		providersByRule[rule.ID] = rule.Provider
 	}
 	summary := scanSummary{
-		ScannedFiles: report.ScannedFiles,
-		SkippedFiles: report.SkippedFiles,
-		Findings:     len(report.Findings),
-		BySeverity:   make(map[string]int),
-		ByProvider:   make(map[string]int),
-		ByRule:       make(map[string]int),
+		ScannedFiles:      report.ScannedFiles,
+		SkippedFiles:      report.SkippedFiles,
+		Findings:          len(report.Findings),
+		TotalFindings:     report.TotalFindings,
+		FindingsTruncated: report.FindingsTruncated,
+		BySeverity:        make(map[string]int),
+		ByProvider:        make(map[string]int),
+		ByRule:            make(map[string]int),
 	}
 	for _, finding := range report.Findings {
 		summary.BySeverity[finding.Severity]++
@@ -1520,6 +1550,9 @@ func markdownReportText(report scanner.Report) string {
 			markdownCell(finding.Severity),
 			markdownCell(finding.Message),
 		))
+	}
+	if report.FindingsTruncated {
+		lines = append(lines, "", fmt.Sprintf("Showing %d of %d findings; output was truncated by `-max-findings`.", len(report.Findings), report.TotalFindings))
 	}
 	return strings.Join(lines, "\n") + "\n"
 }

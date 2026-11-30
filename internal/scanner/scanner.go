@@ -23,9 +23,11 @@ type Options struct {
 }
 
 type Report struct {
-	ScannedFiles int       `json:"scannedFiles"`
-	SkippedFiles int       `json:"skippedFiles"`
-	Findings     []Finding `json:"findings"`
+	ScannedFiles      int       `json:"scannedFiles"`
+	SkippedFiles      int       `json:"skippedFiles"`
+	Findings          []Finding `json:"findings"`
+	TotalFindings     int       `json:"totalFindings,omitempty"`
+	FindingsTruncated bool      `json:"findingsTruncated,omitempty"`
 }
 
 type Finding struct {

@@ -144,7 +144,7 @@ Increase the maximum file size for generated or minified configuration files. Th
 open-secret-guard scan . -max-file-bytes 8388608
 ```
 
-Limit the number of reported findings. Findings are sorted by path and line before the limit is applied, so the output stays deterministic:
+Limit the number of reported findings. Findings are sorted by path and line before the limit is applied, so the output stays deterministic. Text, Markdown, JSON, and summary output indicate when additional findings were omitted:
 
 ```sh
 open-secret-guard scan . -max-findings 20
