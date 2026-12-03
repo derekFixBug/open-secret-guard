@@ -299,6 +299,7 @@ func runAllowlistSuggest(args []string) error {
 	flags.SetOutput(os.Stderr)
 
 	includeHidden := flags.Bool("include-hidden", false, "scan hidden files and directories")
+	failOnSkipped := flags.Bool("fail-on-skipped", false, "refuse to generate suggestions when files are skipped")
 	exclude := flags.String("exclude", "", "comma-separated file or directory patterns to skip")
 	excludeFile := flags.String("exclude-file", "", "path to newline-separated file or directory patterns to skip")
 	minSeverity := flags.String("min-severity", "", "minimum severity to include: low, medium, high, or critical")
@@ -341,6 +342,9 @@ func runAllowlistSuggest(args []string) error {
 	})
 	if err != nil {
 		return err
+	}
+	if *failOnSkipped && report.SkippedFiles > 0 {
+		return fmt.Errorf("%d file(s) skipped; refusing to generate allowlist suggestions", report.SkippedFiles)
 	}
 	report, err = filterReportByRules(report, *onlyRules)
 	if err != nil {
@@ -1631,7 +1635,7 @@ func printUsage() {
 
 Usage:
   open-secret-guard allowlist-check <allowlist-file> [-format text|json|markdown] [-expires-within days] [-max-expiry-days days] [-max-entries count] [-require-expiry] [-require-line] [-require-exact-path]
-  open-secret-guard allowlist-suggest [path ...] [-format text|json] [flags]
+  open-secret-guard allowlist-suggest [path ...] [-format text|json] [-fail-on-skipped] [flags]
   open-secret-guard env-example <env-file> [-output .env.example] [-placeholder CHANGE_ME]
   open-secret-guard 1password-template <env-example-file> -vault <vault> -item <item> [-output .env.1password] [-preserve-references]
   open-secret-guard github-action [-output .github/workflows/secret-guard.yml] [-provider github,gitlab] [-branches main,develop] [-schedule '0 9 * * 1'] [-manual-trigger] [-fail-on-skipped] [-sarif-output open-secret-guard.sarif] [-scan-paths cmd,internal] [-exclude examples,testdata] [-exclude-file .open-secret-guard.exclude] [-trigger-paths cmd/**,internal/**] [-max-file-bytes 8388608] [-max-findings 20]

@@ -234,6 +234,12 @@ Generate reviewed allowlist candidates from current findings. This command never
 open-secret-guard allowlist-suggest . -min-severity high > .open-secret-guard.allowlist.candidates
 ```
 
+Refuse to generate candidates if any files were skipped, so the suggestion list cannot silently represent only a partial scan:
+
+```sh
+open-secret-guard allowlist-suggest . -fail-on-skipped
+```
+
 For scripts that consume candidate metadata, emit JSON instead. The output contains only the rule ID, path, line, and optional expiry date:
 
 ```sh

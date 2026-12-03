@@ -1020,3 +1020,14 @@ func TestRunAllowlistSuggestRejectsNegativeMaxFindings(t *testing.T) {
 		t.Fatal("expected negative max-findings to fail")
 	}
 }
+
+func TestRunAllowlistSuggestCanRejectSkippedFiles(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.env")
+	if err := os.WriteFile(path, []byte("API_KEY=example-value\n"), 0o600); err != nil {
+		t.Fatalf("write fixture: %v", err)
+	}
+	err := runAllowlistSuggest([]string{path, "-max-file-bytes", "1", "-fail-on-skipped"})
+	if err == nil || !strings.Contains(err.Error(), "refusing to generate allowlist suggestions") {
+		t.Fatalf("expected skipped file to prevent suggestions, got %v", err)
+	}
+}
