@@ -219,7 +219,7 @@ var defaultRules = []Rule{
 		Provider: "generic",
 		Severity: "medium",
 		Message:  "This assignment looks like it may contain a secret value.",
-		Pattern:  regexp.MustCompile(`(?i)\b(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key)\b\s*[:=]\s*['"]?[^'"\s]{8,}`),
+		Pattern:  regexp.MustCompile(`(?i)\b[a-z0-9]*(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key)\b\s*[:=]\s*['"]?[^'"\s]{8,}`),
 	},
 	{
 		ID:       "database-url",

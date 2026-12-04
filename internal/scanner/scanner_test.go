@@ -55,6 +55,18 @@ func TestScanDetectsEncryptedPrivateKey(t *testing.T) {
 	}
 }
 
+func TestScanDetectsCamelCaseSecretAssignments(t *testing.T) {
+	findings := scanContent("config.json", "clientSecret=example-secret-value\nrefreshToken=example-refresh-token\nclientName=service-account\n")
+	if len(findings) != 2 {
+		t.Fatalf("expected both camelCase secret assignments and no ordinary name finding, got %#v", findings)
+	}
+	for _, finding := range findings {
+		if finding.RuleID != "assigned-secret" {
+			t.Fatalf("expected assigned-secret finding, got %#v", finding)
+		}
+	}
+}
+
 func TestScanDetectsServiceURLsWithCredentials(t *testing.T) {
 	for _, scheme := range []string{"mongodb+srv", "rediss", "https", "smtps", "amqp"} {
 		t.Run(scheme, func(t *testing.T) {

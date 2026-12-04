@@ -6,6 +6,7 @@ It scans source files for common high-risk patterns such as GitHub, GitLab, and 
 
 Private key detection also covers encrypted PKCS#8 key headers.
 Credentialed URL detection includes MongoDB SRV, Redis TLS, HTTP(S), FTP(S), SMTP(S), and AMQP(S) connection strings.
+Generic secret-assignment checks recognize common snake_case, kebab-case, and camelCase keys such as `client_secret`, `client-secret`, and `clientSecret`.
 
 ## Why this exists
 
