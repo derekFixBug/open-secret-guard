@@ -402,6 +402,36 @@ func TestAllowlistMarkdownListsEntriesAndEscapesPipes(t *testing.T) {
 	}
 }
 
+func TestAllowlistCSVQuotesFieldsAndKeepsMissingValuesEmpty(t *testing.T) {
+	entry := allowlist.Entry{
+		RuleID:      "github-token",
+		PathPattern: `config/team, "shared".env`,
+		Line:        7,
+		ExpiresAt:   time.Date(2026, time.December, 31, 0, 0, 0, 0, time.UTC),
+	}
+	output, err := allowlistCSV([]allowlist.Entry{entry, {RuleID: "private-key", PathPattern: "keys/*.pem"}})
+	if err != nil {
+		t.Fatalf("build CSV report: %v", err)
+	}
+	rows, err := csv.NewReader(strings.NewReader(output)).ReadAll()
+	if err != nil {
+		t.Fatalf("parse CSV report: %v\n%s", err, output)
+	}
+	want := [][]string{
+		{"rule_id", "path_pattern", "line", "expires_at"},
+		{"github-token", entry.PathPattern, "7", "2026-12-31"},
+		{"private-key", "keys/*.pem", "", ""},
+	}
+	if len(rows) != len(want) {
+		t.Fatalf("expected %d CSV rows, got %#v", len(want), rows)
+	}
+	for i := range want {
+		if strings.Join(rows[i], "\x00") != strings.Join(want[i], "\x00") {
+			t.Fatalf("row %d: expected %#v, got %#v", i, want[i], rows[i])
+		}
+	}
+}
+
 func TestAllowlistCheckReportJSONIncludesMissingExpiryEntries(t *testing.T) {
 	entry := allowlist.Entry{RuleID: "github-token", PathPattern: "config/example.env", Line: 4}
 	output, err := allowlistCheckReportJSON([]allowlist.Entry{entry}, nil, nil, []allowlist.Entry{entry}, nil, nil)

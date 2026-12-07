@@ -113,7 +113,7 @@ func runAllowlistCheck(args []string) error {
 	flags := flag.NewFlagSet("allowlist-check", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
 
-	format := flags.String("format", "text", "output format: text, json, or markdown")
+	format := flags.String("format", "text", "output format: text, json, markdown, or csv")
 	expiresWithin := flags.Int("expires-within", -1, "fail when an allowlist entry expires within this many days")
 	maxExpiryDays := flags.Int("max-expiry-days", -1, "fail when an allowlist entry expires later than this many days from today")
 	maxEntries := flags.Int("max-entries", -1, "maximum number of allowlist entries; -1 disables the limit")
@@ -124,7 +124,7 @@ func runAllowlistCheck(args []string) error {
 	if err := flags.Parse(normalizedArgs); err != nil {
 		return err
 	}
-	if *format != "text" && *format != "json" && *format != "markdown" {
+	if *format != "text" && *format != "json" && *format != "markdown" && *format != "csv" {
 		return fmt.Errorf("unsupported format %q", *format)
 	}
 	if *expiresWithin < -1 {
@@ -176,6 +176,12 @@ func runAllowlistCheck(args []string) error {
 		fmt.Print(output)
 	case "markdown":
 		fmt.Print(allowlistMarkdown(entries))
+	case "csv":
+		output, err := allowlistCSV(entries)
+		if err != nil {
+			return err
+		}
+		fmt.Print(output)
 	}
 	if *maxEntries >= 0 && len(entries) > *maxEntries {
 		return fmt.Errorf("allowlist has %d entries; maximum is %d", len(entries), *maxEntries)
@@ -272,6 +278,32 @@ func allowlistMarkdown(entries []allowlist.Entry) string {
 		builder.WriteString(fmt.Sprintf("| %s | %s | %s | %s |\n", entry.RuleID, path, line, expires))
 	}
 	return builder.String()
+}
+
+func allowlistCSV(entries []allowlist.Entry) (string, error) {
+	var output strings.Builder
+	writer := csv.NewWriter(&output)
+	if err := writer.Write([]string{"rule_id", "path_pattern", "line", "expires_at"}); err != nil {
+		return "", err
+	}
+	for _, entry := range entries {
+		line := ""
+		if entry.Line > 0 {
+			line = strconv.Itoa(entry.Line)
+		}
+		expires := ""
+		if !entry.ExpiresAt.IsZero() {
+			expires = entry.ExpiresAt.Format(time.DateOnly)
+		}
+		if err := writer.Write([]string{entry.RuleID, entry.PathPattern, line, expires}); err != nil {
+			return "", err
+		}
+	}
+	writer.Flush()
+	if err := writer.Error(); err != nil {
+		return "", err
+	}
+	return output.String(), nil
 }
 
 func allowlistEntriesWithoutExpiry(entries []allowlist.Entry) []allowlist.Entry {
@@ -1634,7 +1666,7 @@ func printUsage() {
 	fmt.Println(`open-secret-guard
 
 Usage:
-  open-secret-guard allowlist-check <allowlist-file> [-format text|json|markdown] [-expires-within days] [-max-expiry-days days] [-max-entries count] [-require-expiry] [-require-line] [-require-exact-path]
+  open-secret-guard allowlist-check <allowlist-file> [-format text|json|markdown|csv] [-expires-within days] [-max-expiry-days days] [-max-entries count] [-require-expiry] [-require-line] [-require-exact-path]
   open-secret-guard allowlist-suggest [path ...] [-format text|json] [-fail-on-skipped] [flags]
   open-secret-guard env-example <env-file> [-output .env.example] [-placeholder CHANGE_ME]
   open-secret-guard 1password-template <env-example-file> -vault <vault> -item <item> [-output .env.1password] [-preserve-references]

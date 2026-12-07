@@ -183,6 +183,12 @@ Export the allowlist as a Markdown table for a pull request or audit note:
 open-secret-guard allowlist-check .open-secret-guard.allowlist -format markdown
 ```
 
+Export the same inventory as CSV for spreadsheets and audit tooling:
+
+```sh
+open-secret-guard allowlist-check .open-secret-guard.allowlist -format csv > allowlist.csv
+```
+
 Fail a CI check before temporary allowlist exceptions expire. The window includes entries expiring today and never prints matched values:
 
 ```sh
