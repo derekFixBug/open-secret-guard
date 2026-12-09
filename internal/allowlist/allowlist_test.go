@@ -13,7 +13,7 @@ func TestLoadParsesEntries(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "allowlist.txt")
 	content := "# known demo value\n" +
-		"database-url examples/*.env 4 2030-01-02\n" +
+		"database-url examples/*.env 4 2030-01-02 # reason: reviewed sample config\n" +
 		"github-token docs/token.md\n"
 
 	if err := os.WriteFile(target, []byte(content), 0o600); err != nil {
@@ -36,6 +36,19 @@ func TestLoadParsesEntries(t *testing.T) {
 	}
 	if got := entries[0].ExpiresAt.Format(time.DateOnly); got != "2030-01-02" {
 		t.Fatalf("expected expiry 2030-01-02, got %q", got)
+	}
+	if entries[0].Reason != "reviewed sample config" {
+		t.Fatalf("unexpected reason %q", entries[0].Reason)
+	}
+}
+
+func TestLoadRejectsEmptyReason(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "allowlist.txt")
+	if err := os.WriteFile(path, []byte("github-token docs/token.md # reason:   \n"), 0o600); err != nil {
+		t.Fatalf("write allowlist: %v", err)
+	}
+	if _, err := Load(path); err == nil {
+		t.Fatal("expected empty reason to fail")
 	}
 }
 

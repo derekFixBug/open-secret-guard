@@ -17,6 +17,7 @@ type Entry struct {
 	PathPattern string    `json:"pathPattern"`
 	Line        int       `json:"line,omitempty"`
 	ExpiresAt   time.Time `json:"expiresAt,omitempty"`
+	Reason      string    `json:"reason,omitempty"`
 }
 
 func Load(path string) ([]Entry, error) {
@@ -147,14 +148,24 @@ func ExpiringAfter(entries []Entry, now time.Time, days int) []Entry {
 }
 
 func parseLine(line string) (Entry, error) {
+	reason := ""
+	if index := strings.Index(line, " # reason:"); index >= 0 {
+		reason = strings.TrimSpace(line[index+len(" # reason:"):])
+		if reason == "" {
+			return Entry{}, fmt.Errorf("reason must not be empty")
+		}
+		line = strings.TrimSpace(line[:index])
+	}
+
 	fields := strings.Fields(line)
 	if len(fields) < 2 || len(fields) > 4 {
-		return Entry{}, fmt.Errorf("expected: rule-id path-glob [line] [expires-on]")
+		return Entry{}, fmt.Errorf("expected: rule-id path-glob [line] [expires-on] [# reason: explanation]")
 	}
 
 	entry := Entry{
 		RuleID:      fields[0],
 		PathPattern: filepath.ToSlash(filepath.Clean(fields[1])),
+		Reason:      reason,
 	}
 	if entry.RuleID == "" || entry.PathPattern == "" || entry.PathPattern == "." {
 		return Entry{}, fmt.Errorf("rule id and path pattern are required")

@@ -160,15 +160,14 @@ open-secret-guard scan . -allowlist .open-secret-guard.allowlist
 Allowlist entries use this format. The optional expiry date is inclusive and prevents a review exception from being used indefinitely:
 
 ```text
-rule-id path-glob [line]
-rule-id path-glob [line] [expires-on:YYYY-MM-DD]
+rule-id path-glob [line] [expires-on:YYYY-MM-DD] [# reason: explanation]
 ```
 
 For example:
 
 ```text
 database-url examples/leaky.env 4
-github-token docs/token.md 12 2026-12-31
+github-token docs/token.md 12 2026-12-31 # reason: documented demo token pending removal
 ```
 
 Validate an allowlist before using it in CI. The scanner also performs this validation automatically when `-allowlist` is supplied, so misspelled rule IDs, malformed path globs, and duplicate entries do not silently weaken a scan:
@@ -219,6 +218,13 @@ Require every exception to have an expiry date. This is opt-in so existing allow
 ```sh
 open-secret-guard allowlist-check .open-secret-guard.allowlist -require-expiry
 open-secret-guard allowlist-check .open-secret-guard.allowlist -format json -require-expiry
+```
+
+Document why each exception is needed. Reasons are optional for backwards compatibility; enable `-require-reason` in CI to reject undocumented exceptions. JSON reports list entries missing a reason, and Markdown/CSV exports include the reason column:
+
+```sh
+open-secret-guard allowlist-check .open-secret-guard.allowlist -require-reason
+open-secret-guard allowlist-check .open-secret-guard.allowlist -format json -require-reason
 ```
 
 Require each exception to target one specific line instead of allowing every matching finding in a file. JSON output lists entries without a line number:
