@@ -24,6 +24,7 @@ type GitHubActionsOptions struct {
 	FailOnSkipped  bool
 	MaxFileBytes   int
 	MaxFindings    int
+	TimeoutMinutes int
 }
 
 func GitHubActions(options GitHubActionsOptions) string {
@@ -82,8 +83,11 @@ func GitHubActions(options GitHubActionsOptions) string {
 
 	workflow += "jobs:\n" +
 		"  scan:\n" +
-		"    runs-on: ubuntu-latest\n" +
-		"    steps:\n" +
+		"    runs-on: ubuntu-latest\n"
+	if options.TimeoutMinutes > 0 {
+		workflow += "    timeout-minutes: " + strconv.Itoa(options.TimeoutMinutes) + "\n"
+	}
+	workflow += "    steps:\n" +
 		"      - uses: actions/checkout@v4\n" +
 		"      - uses: actions/setup-go@v5\n" +
 		"        with:\n" +

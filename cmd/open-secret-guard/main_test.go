@@ -242,6 +242,23 @@ func TestRunGitHubActionRejectsNegativeMaximumFindings(t *testing.T) {
 	}
 }
 
+func TestRunGitHubActionValidatesAndEmitsTimeout(t *testing.T) {
+	if err := runGitHubAction([]string{"-timeout-minutes", "361"}); err == nil || !strings.Contains(err.Error(), "between 0 and 360") {
+		t.Fatalf("expected out-of-range timeout to fail, got %v", err)
+	}
+	outputPath := filepath.Join(t.TempDir(), "workflow.yml")
+	if err := runGitHubAction([]string{"-timeout-minutes", "25", "-output", outputPath}); err != nil {
+		t.Fatalf("generate workflow: %v", err)
+	}
+	content, err := os.ReadFile(outputPath)
+	if err != nil {
+		t.Fatalf("read workflow: %v", err)
+	}
+	if !strings.Contains(string(content), "    timeout-minutes: 25\n    steps:") {
+		t.Fatalf("expected configured job timeout:\n%s", content)
+	}
+}
+
 func TestRunGitHubActionRejectsMultipleReportOutputs(t *testing.T) {
 	if err := runGitHubAction([]string{"-sarif-output", "results.sarif", "-junit-output", "results.xml"}); err == nil {
 		t.Fatal("expected conflicting report outputs to fail")

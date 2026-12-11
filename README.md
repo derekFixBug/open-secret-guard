@@ -406,6 +406,12 @@ Generate a minimal GitHub Actions workflow:
 open-secret-guard github-action -allowlist .open-secret-guard.allowlist -output .github/workflows/secret-guard.yml
 ```
 
+Set a job timeout so a stalled scan does not occupy a runner indefinitely. The default is unchanged unless configured; accepted values are 1 through 360 minutes:
+
+```sh
+open-secret-guard github-action -timeout-minutes 20 -output .github/workflows/secret-guard.yml
+```
+
 Generate a workflow that reports every finding but fails only for high or critical severity:
 
 ```sh

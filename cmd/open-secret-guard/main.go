@@ -504,6 +504,7 @@ func runGitHubAction(args []string) error {
 	failOnSkipped := flags.Bool("fail-on-skipped", false, "fail the generated scan when files are skipped")
 	maxFileBytes := flags.Int("max-file-bytes", 0, "maximum file size used by the generated scan; 0 uses the default")
 	maxFindings := flags.Int("max-findings", 0, "maximum findings reported by the generated scan; 0 reports all")
+	timeoutMinutes := flags.Int("timeout-minutes", 0, "GitHub Actions job timeout in minutes; 0 uses the GitHub default")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -516,6 +517,9 @@ func runGitHubAction(args []string) error {
 	}
 	if *maxFindings < 0 {
 		return errors.New("max-findings cannot be negative")
+	}
+	if *timeoutMinutes < 0 || *timeoutMinutes > 360 {
+		return errors.New("timeout-minutes must be between 0 and 360")
 	}
 	if *failOnSeverity != "" {
 		if _, ok := severityRank(*failOnSeverity); !ok {
@@ -545,6 +549,7 @@ func runGitHubAction(args []string) error {
 		FailOnSkipped:  *failOnSkipped,
 		MaxFileBytes:   *maxFileBytes,
 		MaxFindings:    *maxFindings,
+		TimeoutMinutes: *timeoutMinutes,
 	})
 	if *outputPath == "" {
 		fmt.Print(content)
@@ -1691,7 +1696,7 @@ Usage:
   open-secret-guard allowlist-suggest [path ...] [-format text|json] [-fail-on-skipped] [flags]
   open-secret-guard env-example <env-file> [-output .env.example] [-placeholder CHANGE_ME]
   open-secret-guard 1password-template <env-example-file> -vault <vault> -item <item> [-output .env.1password] [-preserve-references]
-  open-secret-guard github-action [-output .github/workflows/secret-guard.yml] [-provider github,gitlab] [-branches main,develop] [-schedule '0 9 * * 1'] [-manual-trigger] [-fail-on-skipped] [-sarif-output open-secret-guard.sarif] [-scan-paths cmd,internal] [-exclude examples,testdata] [-exclude-file .open-secret-guard.exclude] [-trigger-paths cmd/**,internal/**] [-max-file-bytes 8388608] [-max-findings 20]
+  open-secret-guard github-action [-output .github/workflows/secret-guard.yml] [-provider github,gitlab] [-branches main,develop] [-schedule '0 9 * * 1'] [-manual-trigger] [-fail-on-skipped] [-sarif-output open-secret-guard.sarif] [-scan-paths cmd,internal] [-exclude examples,testdata] [-exclude-file .open-secret-guard.exclude] [-trigger-paths cmd/**,internal/**] [-max-file-bytes 8388608] [-max-findings 20] [-timeout-minutes 20]
   open-secret-guard install-hook [-output .git/hooks/pre-commit] [-allowlist .open-secret-guard.allowlist] [-exclude examples,testdata] [-exclude-file .open-secret-guard.exclude] [-min-severity medium] [-fail-on-severity high] [-fail-on-skipped] [-max-file-bytes 8388608]
   open-secret-guard rules [-format text|json|markdown|csv] [-min-severity low|medium|high|critical] [-provider github,gitlab] [-only-rules ids] [-search query]
   open-secret-guard version | --version | -version

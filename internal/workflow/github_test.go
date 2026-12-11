@@ -167,3 +167,10 @@ func TestGitHubActionsIncludesConfiguredMaximumFindings(t *testing.T) {
 		t.Fatalf("expected workflow to include configured findings limit:\n%s", content)
 	}
 }
+
+func TestGitHubActionsCanSetJobTimeout(t *testing.T) {
+	content := GitHubActions(GitHubActionsOptions{TimeoutMinutes: 20})
+	if !strings.Contains(content, "    runs-on: ubuntu-latest\n    timeout-minutes: 20\n    steps:\n") {
+		t.Fatalf("expected generated job timeout:\n%s", content)
+	}
+}
