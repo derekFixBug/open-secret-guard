@@ -259,6 +259,20 @@ func TestRunGitHubActionValidatesAndEmitsTimeout(t *testing.T) {
 	}
 }
 
+func TestRunGitHubActionCanCancelInProgressRuns(t *testing.T) {
+	outputPath := filepath.Join(t.TempDir(), "workflow.yml")
+	if err := runGitHubAction([]string{"-cancel-in-progress", "-output", outputPath}); err != nil {
+		t.Fatalf("generate workflow: %v", err)
+	}
+	content, err := os.ReadFile(outputPath)
+	if err != nil {
+		t.Fatalf("read workflow: %v", err)
+	}
+	if !strings.Contains(string(content), "cancel-in-progress: true") {
+		t.Fatalf("expected concurrency cancellation in generated workflow:\n%s", content)
+	}
+}
+
 func TestRunGitHubActionRejectsMultipleReportOutputs(t *testing.T) {
 	if err := runGitHubAction([]string{"-sarif-output", "results.sarif", "-junit-output", "results.xml"}); err == nil {
 		t.Fatal("expected conflicting report outputs to fail")

@@ -501,6 +501,7 @@ func runGitHubAction(args []string) error {
 	branches := flags.String("branches", "", "comma-separated branches that trigger the generated workflow; defaults to main")
 	schedule := flags.String("schedule", "", "optional GitHub Actions cron schedule for recurring scans")
 	manualTrigger := flags.Bool("manual-trigger", false, "include a GitHub Actions workflow_dispatch trigger")
+	cancelInProgress := flags.Bool("cancel-in-progress", false, "cancel an older scan when a newer run starts for the same branch")
 	failOnSkipped := flags.Bool("fail-on-skipped", false, "fail the generated scan when files are skipped")
 	maxFileBytes := flags.Int("max-file-bytes", 0, "maximum file size used by the generated scan; 0 uses the default")
 	maxFindings := flags.Int("max-findings", 0, "maximum findings reported by the generated scan; 0 reports all")
@@ -531,25 +532,26 @@ func runGitHubAction(args []string) error {
 	}
 
 	content := workflow.GitHubActions(workflow.GitHubActionsOptions{
-		AllowlistPath:  *allowlistPath,
-		MinSeverity:    *minSeverity,
-		FailOnSeverity: *failOnSeverity,
-		OnlyRules:      *onlyRules,
-		Provider:       *provider,
-		GoVersion:      *goVersion,
-		SARIFOutput:    *sarifOutput,
-		JUnitOutput:    *junitOutput,
-		ScanPaths:      *scanPaths,
-		Exclude:        *exclude,
-		ExcludeFile:    *excludeFile,
-		TriggerPaths:   *triggerPaths,
-		Branches:       *branches,
-		Schedule:       *schedule,
-		ManualTrigger:  *manualTrigger,
-		FailOnSkipped:  *failOnSkipped,
-		MaxFileBytes:   *maxFileBytes,
-		MaxFindings:    *maxFindings,
-		TimeoutMinutes: *timeoutMinutes,
+		AllowlistPath:    *allowlistPath,
+		MinSeverity:      *minSeverity,
+		FailOnSeverity:   *failOnSeverity,
+		OnlyRules:        *onlyRules,
+		Provider:         *provider,
+		GoVersion:        *goVersion,
+		SARIFOutput:      *sarifOutput,
+		JUnitOutput:      *junitOutput,
+		ScanPaths:        *scanPaths,
+		Exclude:          *exclude,
+		ExcludeFile:      *excludeFile,
+		TriggerPaths:     *triggerPaths,
+		Branches:         *branches,
+		Schedule:         *schedule,
+		ManualTrigger:    *manualTrigger,
+		CancelInProgress: *cancelInProgress,
+		FailOnSkipped:    *failOnSkipped,
+		MaxFileBytes:     *maxFileBytes,
+		MaxFindings:      *maxFindings,
+		TimeoutMinutes:   *timeoutMinutes,
 	})
 	if *outputPath == "" {
 		fmt.Print(content)
@@ -1696,7 +1698,7 @@ Usage:
   open-secret-guard allowlist-suggest [path ...] [-format text|json] [-fail-on-skipped] [flags]
   open-secret-guard env-example <env-file> [-output .env.example] [-placeholder CHANGE_ME]
   open-secret-guard 1password-template <env-example-file> -vault <vault> -item <item> [-output .env.1password] [-preserve-references]
-  open-secret-guard github-action [-output .github/workflows/secret-guard.yml] [-provider github,gitlab] [-branches main,develop] [-schedule '0 9 * * 1'] [-manual-trigger] [-fail-on-skipped] [-sarif-output open-secret-guard.sarif] [-scan-paths cmd,internal] [-exclude examples,testdata] [-exclude-file .open-secret-guard.exclude] [-trigger-paths cmd/**,internal/**] [-max-file-bytes 8388608] [-max-findings 20] [-timeout-minutes 20]
+  open-secret-guard github-action [-output .github/workflows/secret-guard.yml] [-provider github,gitlab] [-branches main,develop] [-schedule '0 9 * * 1'] [-manual-trigger] [-cancel-in-progress] [-fail-on-skipped] [-sarif-output open-secret-guard.sarif] [-scan-paths cmd,internal] [-exclude examples,testdata] [-exclude-file .open-secret-guard.exclude] [-trigger-paths cmd/**,internal/**] [-max-file-bytes 8388608] [-max-findings 20] [-timeout-minutes 20]
   open-secret-guard install-hook [-output .git/hooks/pre-commit] [-allowlist .open-secret-guard.allowlist] [-exclude examples,testdata] [-exclude-file .open-secret-guard.exclude] [-min-severity medium] [-fail-on-severity high] [-fail-on-skipped] [-max-file-bytes 8388608]
   open-secret-guard rules [-format text|json|markdown|csv] [-min-severity low|medium|high|critical] [-provider github,gitlab] [-only-rules ids] [-search query]
   open-secret-guard version | --version | -version

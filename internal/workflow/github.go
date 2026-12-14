@@ -6,25 +6,26 @@ import (
 )
 
 type GitHubActionsOptions struct {
-	AllowlistPath  string
-	MinSeverity    string
-	FailOnSeverity string
-	OnlyRules      string
-	Provider       string
-	GoVersion      string
-	SARIFOutput    string
-	JUnitOutput    string
-	ScanPaths      string
-	Exclude        string
-	ExcludeFile    string
-	TriggerPaths   string
-	Branches       string
-	Schedule       string
-	ManualTrigger  bool
-	FailOnSkipped  bool
-	MaxFileBytes   int
-	MaxFindings    int
-	TimeoutMinutes int
+	AllowlistPath    string
+	MinSeverity      string
+	FailOnSeverity   string
+	OnlyRules        string
+	Provider         string
+	GoVersion        string
+	SARIFOutput      string
+	JUnitOutput      string
+	ScanPaths        string
+	Exclude          string
+	ExcludeFile      string
+	TriggerPaths     string
+	Branches         string
+	Schedule         string
+	ManualTrigger    bool
+	FailOnSkipped    bool
+	CancelInProgress bool
+	MaxFileBytes     int
+	MaxFindings      int
+	TimeoutMinutes   int
 }
 
 func GitHubActions(options GitHubActionsOptions) string {
@@ -74,6 +75,11 @@ func GitHubActions(options GitHubActionsOptions) string {
 	}
 
 	workflow := "name: Secret guard\n\n" + workflowTriggers(splitCSV(options.TriggerPaths), splitCSV(options.Branches), options.Schedule, options.ManualTrigger)
+	if options.CancelInProgress {
+		workflow += "concurrency:\n" +
+			"  group: secret-guard-${{ github.workflow }}-${{ github.ref }}\n" +
+			"  cancel-in-progress: true\n\n"
+	}
 
 	if strings.TrimSpace(options.SARIFOutput) != "" {
 		workflow += "permissions:\n" +

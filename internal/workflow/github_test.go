@@ -174,3 +174,16 @@ func TestGitHubActionsCanSetJobTimeout(t *testing.T) {
 		t.Fatalf("expected generated job timeout:\n%s", content)
 	}
 }
+
+func TestGitHubActionsCanCancelOlderRunsOnSameBranch(t *testing.T) {
+	content := GitHubActions(GitHubActionsOptions{CancelInProgress: true})
+	for _, item := range []string{
+		"concurrency:\n",
+		"  group: secret-guard-${{ github.workflow }}-${{ github.ref }}\n",
+		"  cancel-in-progress: true\n",
+	} {
+		if !strings.Contains(content, item) {
+			t.Fatalf("expected generated workflow to contain %q:\n%s", item, content)
+		}
+	}
+}

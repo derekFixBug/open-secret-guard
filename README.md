@@ -412,6 +412,12 @@ Set a job timeout so a stalled scan does not occupy a runner indefinitely. The d
 open-secret-guard github-action -timeout-minutes 20 -output .github/workflows/secret-guard.yml
 ```
 
+Avoid wasting runner time on obsolete scans by cancelling an earlier run when a newer run starts for the same branch:
+
+```sh
+open-secret-guard github-action -cancel-in-progress -output .github/workflows/secret-guard.yml
+```
+
 Generate a workflow that reports every finding but fails only for high or critical severity:
 
 ```sh
