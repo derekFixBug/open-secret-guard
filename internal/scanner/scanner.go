@@ -403,11 +403,25 @@ func isExcluded(path string, patterns []string) bool {
 		if err == nil && matched {
 			return true
 		}
+		if matchesPathSuffix(cleanPath, cleanPattern) {
+			return true
+		}
 		if !strings.Contains(cleanPattern, "/") {
 			matched, err = filepath.Match(cleanPattern, filepath.Base(cleanPath))
 			if err == nil && matched {
 				return true
 			}
+		}
+	}
+	return false
+}
+
+func matchesPathSuffix(path, pattern string) bool {
+	parts := strings.Split(path, "/")
+	for index := range parts {
+		candidate := strings.Join(parts[index:], "/")
+		if matched, err := filepath.Match(pattern, candidate); err == nil && matched {
+			return true
 		}
 	}
 	return false

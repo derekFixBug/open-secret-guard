@@ -121,6 +121,8 @@ Exclude demo or fixture paths:
 open-secret-guard scan . -exclude examples,testdata
 ```
 
+Path patterns are matched relative to scanned paths too, so entries like `examples/*.env` still work when the scan root is supplied as an absolute path.
+
 Exclude generated credential files everywhere by filename pattern:
 
 ```sh

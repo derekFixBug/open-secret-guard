@@ -271,6 +271,28 @@ func TestScanExcludesFileNameGlob(t *testing.T) {
 	}
 }
 
+func TestScanExcludesRelativeGlobWhenRootIsAbsolute(t *testing.T) {
+	dir := t.TempDir()
+	examples := filepath.Join(dir, "examples")
+	if err := os.Mkdir(examples, 0o700); err != nil {
+		t.Fatalf("mkdir examples: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(examples, "demo.env"), []byte(assignedTokenFixture()), 0o600); err != nil {
+		t.Fatalf("write excluded fixture: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(examples, "keep.txt"), []byte("safe=true\n"), 0o600); err != nil {
+		t.Fatalf("write included fixture: %v", err)
+	}
+
+	report, err := Scan(Options{Paths: []string{dir}, Exclude: []string{"examples/*.env"}})
+	if err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	if len(report.Findings) != 0 || report.SkippedFiles != 1 || report.ScannedFiles != 1 {
+		t.Fatalf("expected relative glob to skip only the matching absolute-root file, got %#v", report)
+	}
+}
+
 func TestScanExcludesExplicitFilePath(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "demo.env")
