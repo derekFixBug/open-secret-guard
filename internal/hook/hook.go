@@ -10,6 +10,7 @@ type Options struct {
 	AllowlistPath  string
 	Exclude        string
 	ExcludeFile    string
+	ExcludeRules   string
 	MinSeverity    string
 	FailOnSeverity string
 	FailOnSkipped  bool
@@ -31,6 +32,9 @@ func PreCommit(options Options) string {
 	}
 	if strings.TrimSpace(options.ExcludeFile) != "" {
 		args = append(args, "-exclude-file", shellQuote(options.ExcludeFile))
+	}
+	if strings.TrimSpace(options.ExcludeRules) != "" {
+		args = append(args, "-exclude-rules", shellQuote(options.ExcludeRules))
 	}
 	if strings.TrimSpace(options.MinSeverity) != "" {
 		args = append(args, "-min-severity", shellQuote(options.MinSeverity))

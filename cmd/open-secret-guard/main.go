@@ -357,6 +357,7 @@ func runAllowlistSuggest(args []string) error {
 	excludeFile := flags.String("exclude-file", "", "path to newline-separated file or directory patterns to skip")
 	minSeverity := flags.String("min-severity", "", "minimum severity to include: low, medium, high, or critical")
 	onlyRules := flags.String("only-rules", "", "comma-separated rule IDs to include")
+	excludeRules := flags.String("exclude-rules", "", "comma-separated rule IDs to exclude")
 	provider := flags.String("provider", "", "comma-separated providers to include")
 	maxFileBytes := flags.Int("max-file-bytes", 0, "maximum scanned file size in bytes; 0 uses the default")
 	maxFindings := flags.Int("max-findings", 0, "maximum number of findings to include; 0 includes all")
@@ -400,6 +401,10 @@ func runAllowlistSuggest(args []string) error {
 		return fmt.Errorf("%d file(s) skipped; refusing to generate allowlist suggestions", report.SkippedFiles)
 	}
 	report, err = filterReportByRules(report, *onlyRules)
+	if err != nil {
+		return err
+	}
+	report, err = filterReportExcludingRules(report, *excludeRules)
 	if err != nil {
 		return err
 	}
@@ -490,6 +495,7 @@ func runGitHubAction(args []string) error {
 	minSeverity := flags.String("min-severity", "", "minimum severity used by the scan step")
 	failOnSeverity := flags.String("fail-on-severity", "", "minimum severity that fails the generated scan: low, medium, high, or critical")
 	onlyRules := flags.String("only-rules", "", "comma-separated rule IDs used by the scan step")
+	excludeRules := flags.String("exclude-rules", "", "comma-separated rule IDs excluded by the scan step")
 	provider := flags.String("provider", "", "comma-separated providers used by the scan step")
 	goVersion := flags.String("go-version", "1.22", "Go version used by the workflow")
 	sarifOutput := flags.String("sarif-output", "", "path for optional SARIF output uploaded to GitHub code scanning")
@@ -522,6 +528,9 @@ func runGitHubAction(args []string) error {
 	if *timeoutMinutes < 0 || *timeoutMinutes > 360 {
 		return errors.New("timeout-minutes must be between 0 and 360")
 	}
+	if _, err := selectedRuleIDs(*excludeRules); err != nil {
+		return err
+	}
 	if *failOnSeverity != "" {
 		if _, ok := severityRank(*failOnSeverity); !ok {
 			return fmt.Errorf("unsupported failure severity %q", *failOnSeverity)
@@ -536,6 +545,7 @@ func runGitHubAction(args []string) error {
 		MinSeverity:      *minSeverity,
 		FailOnSeverity:   *failOnSeverity,
 		OnlyRules:        *onlyRules,
+		ExcludeRules:     *excludeRules,
 		Provider:         *provider,
 		GoVersion:        *goVersion,
 		SARIFOutput:      *sarifOutput,
@@ -570,6 +580,7 @@ func runInstallHook(args []string) error {
 	allowlistPath := flags.String("allowlist", "", "allowlist path used inside the generated hook")
 	exclude := flags.String("exclude", "", "comma-separated file or directory patterns excluded by the hook scan")
 	excludeFile := flags.String("exclude-file", "", "path to newline-separated exclusion patterns used by the hook scan")
+	excludeRules := flags.String("exclude-rules", "", "comma-separated rule IDs excluded by the hook scan")
 	minSeverity := flags.String("min-severity", "", "minimum severity used inside the generated hook")
 	failOnSeverity := flags.String("fail-on-severity", "", "minimum severity that fails the hook scan: low, medium, high, or critical")
 	failOnSkipped := flags.Bool("fail-on-skipped", false, "fail the hook scan when files are skipped")
@@ -585,6 +596,9 @@ func runInstallHook(args []string) error {
 	}
 	if *maxFileBytes < 0 {
 		return errors.New("max-file-bytes cannot be negative")
+	}
+	if _, err := selectedRuleIDs(*excludeRules); err != nil {
+		return err
 	}
 	if *minSeverity != "" {
 		if _, ok := severityRank(*minSeverity); !ok {
@@ -602,6 +616,7 @@ func runInstallHook(args []string) error {
 		AllowlistPath:  *allowlistPath,
 		Exclude:        *exclude,
 		ExcludeFile:    *excludeFile,
+		ExcludeRules:   *excludeRules,
 		MinSeverity:    *minSeverity,
 		FailOnSeverity: *failOnSeverity,
 		FailOnSkipped:  *failOnSkipped,
@@ -709,6 +724,7 @@ func runScan(args []string) error {
 	allowlistPath := flags.String("allowlist", "", "path to an allowlist file")
 	minSeverity := flags.String("min-severity", "", "minimum severity to report: low, medium, high, or critical")
 	onlyRules := flags.String("only-rules", "", "comma-separated rule IDs to include in the report")
+	excludeRules := flags.String("exclude-rules", "", "comma-separated rule IDs to exclude from the report")
 	provider := flags.String("provider", "", "comma-separated providers to include in the report")
 	maxFileBytes := flags.Int("max-file-bytes", 0, "maximum scanned file size in bytes; 0 uses the default")
 	maxFindings := flags.Int("max-findings", 0, "maximum number of findings to report; 0 reports all")
@@ -751,6 +767,10 @@ func runScan(args []string) error {
 		return err
 	}
 	report, err = filterReportByRules(report, *onlyRules)
+	if err != nil {
+		return err
+	}
+	report, err = filterReportExcludingRules(report, *excludeRules)
 	if err != nil {
 		return err
 	}
@@ -846,7 +866,7 @@ func normalizeScanArgs(args []string) []string {
 				index++
 				flagArgs = append(flagArgs, args[index])
 			}
-		case "-allowlist", "-min-severity", "-fail-on-severity", "-only-rules", "-provider", "-max-file-bytes", "-max-findings", "-expires-on":
+		case "-allowlist", "-min-severity", "-fail-on-severity", "-only-rules", "-exclude-rules", "-provider", "-max-file-bytes", "-max-findings", "-expires-on":
 			flagArgs = append(flagArgs, arg)
 			if index+1 < len(args) {
 				index++
@@ -944,7 +964,7 @@ func normalizeInstallHookArgs(args []string) []string {
 	for index := 0; index < len(args); index++ {
 		arg := args[index]
 		switch arg {
-		case "-output", "-command", "-allowlist", "-exclude", "-exclude-file", "-min-severity", "-fail-on-severity", "-max-file-bytes":
+		case "-output", "-command", "-allowlist", "-exclude", "-exclude-file", "-exclude-rules", "-min-severity", "-fail-on-severity", "-max-file-bytes":
 			flagArgs = append(flagArgs, arg)
 			if index+1 < len(args) {
 				index++
@@ -1066,6 +1086,21 @@ func filterReportByRules(report scanner.Report, onlyRules string) (scanner.Repor
 	filtered := report.Findings[:0]
 	for _, finding := range report.Findings {
 		if allowedRules[finding.RuleID] {
+			filtered = append(filtered, finding)
+		}
+	}
+	report.Findings = filtered
+	return report, nil
+}
+
+func filterReportExcludingRules(report scanner.Report, excludeRules string) (scanner.Report, error) {
+	excluded, err := selectedRuleIDs(excludeRules)
+	if err != nil || len(excluded) == 0 {
+		return report, err
+	}
+	filtered := report.Findings[:0]
+	for _, finding := range report.Findings {
+		if !excluded[finding.RuleID] {
 			filtered = append(filtered, finding)
 		}
 	}
@@ -1711,6 +1746,7 @@ Flags:
   -fail-on-severity level Exit non-zero for findings at or above low|medium|high|critical
   -min-severity level     Only report findings at or above low|medium|high|critical
   -only-rules ids         Only report findings for the given comma-separated rule IDs
+  -exclude-rules ids      Exclude findings for the given comma-separated rule IDs
   -provider names         Only report findings for the given comma-separated providers
   -include-hidden         Scan hidden files and directories
   -exclude pattern        Comma-separated file or directory patterns to skip

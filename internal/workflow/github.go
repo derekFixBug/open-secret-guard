@@ -10,6 +10,7 @@ type GitHubActionsOptions struct {
 	MinSeverity      string
 	FailOnSeverity   string
 	OnlyRules        string
+	ExcludeRules     string
 	Provider         string
 	GoVersion        string
 	SARIFOutput      string
@@ -55,6 +56,9 @@ func GitHubActions(options GitHubActionsOptions) string {
 	}
 	if strings.TrimSpace(options.OnlyRules) != "" {
 		scanArgs = append(scanArgs, "-only-rules", shellQuote(options.OnlyRules))
+	}
+	if strings.TrimSpace(options.ExcludeRules) != "" {
+		scanArgs = append(scanArgs, "-exclude-rules", shellQuote(options.ExcludeRules))
 	}
 	if strings.TrimSpace(options.Provider) != "" {
 		scanArgs = append(scanArgs, "-provider", shellQuote(options.Provider))

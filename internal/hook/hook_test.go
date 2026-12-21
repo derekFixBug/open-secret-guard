@@ -32,6 +32,11 @@ func TestPreCommitCanFailWhenFilesAreSkipped(t *testing.T) {
 	assertContains(t, got, "scan . -fail-on-findings -fail-on-skipped")
 }
 
+func TestPreCommitIncludesExcludedRules(t *testing.T) {
+	got := PreCommit(Options{ExcludeRules: "assigned-secret,database-url"})
+	assertContains(t, got, "-exclude-rules 'assigned-secret,database-url'")
+}
+
 func assertContains(t *testing.T, value string, substring string) {
 	t.Helper()
 	if !stringsContains(value, substring) {

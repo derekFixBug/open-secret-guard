@@ -187,3 +187,10 @@ func TestGitHubActionsCanCancelOlderRunsOnSameBranch(t *testing.T) {
 		}
 	}
 }
+
+func TestGitHubActionsIncludesExcludedRules(t *testing.T) {
+	content := GitHubActions(GitHubActionsOptions{ExcludeRules: "assigned-secret, database-url"})
+	if !strings.Contains(content, "-exclude-rules 'assigned-secret, database-url'") {
+		t.Fatalf("expected excluded rules in scan command:\n%s", content)
+	}
+}

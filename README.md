@@ -109,6 +109,12 @@ Only report selected rule IDs:
 open-secret-guard scan . -only-rules github-token,private-key
 ```
 
+Exclude specific rule IDs from the report and failure checks. This suppresses all findings from those rules, so prefer a narrowly scoped allowlist for individual exceptions. The same option is available to `allowlist-suggest`, `github-action`, and `install-hook`:
+
+```sh
+open-secret-guard scan . -exclude-rules assigned-secret
+```
+
 Scan hidden files and directories:
 
 ```sh

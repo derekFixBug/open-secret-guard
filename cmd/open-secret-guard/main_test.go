@@ -1011,6 +1011,30 @@ func TestFilterReportByRulesRejectsUnknownRuleID(t *testing.T) {
 	}
 }
 
+func TestFilterReportExcludingRules(t *testing.T) {
+	report := scanner.Report{Findings: []scanner.Finding{
+		{RuleID: "github-token"}, {RuleID: "assigned-secret"}, {RuleID: "private-key"},
+	}}
+	filtered, err := filterReportExcludingRules(report, "assigned-secret,private-key")
+	if err != nil {
+		t.Fatalf("filter report: %v", err)
+	}
+	if len(filtered.Findings) != 1 || filtered.Findings[0].RuleID != "github-token" {
+		t.Fatalf("unexpected findings: %#v", filtered.Findings)
+	}
+	if _, err := filterReportExcludingRules(scanner.Report{}, "unknown-rule"); err == nil {
+		t.Fatal("expected unknown excluded rule to fail")
+	}
+}
+
+func TestRuleExclusionsRejectUnknownIDsInGenerators(t *testing.T) {
+	for _, run := range []func([]string) error{runGitHubAction, runInstallHook} {
+		if err := run([]string{"-exclude-rules", "unknown-rule"}); err == nil || !strings.Contains(err.Error(), "unknown rule ID") {
+			t.Fatalf("expected unknown rule ID error, got %v", err)
+		}
+	}
+}
+
 func TestFilterReportByRulesAllowsEmptyFilter(t *testing.T) {
 	report := scanner.Report{
 		Findings: []scanner.Finding{
