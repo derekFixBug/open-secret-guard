@@ -97,6 +97,12 @@ Keep every finding in the report but only fail CI for high- or critical-severity
 open-secret-guard scan . -fail-on-severity high
 ```
 
+Fail only for selected rule IDs while keeping other findings in the report. This also works with `github-action` and `install-hook`; failure checks run before output truncation:
+
+```sh
+open-secret-guard scan . -fail-on-rules private-key,github-token
+```
+
 Only report high and critical findings:
 
 ```sh

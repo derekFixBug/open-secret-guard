@@ -37,6 +37,14 @@ func TestPreCommitIncludesExcludedRules(t *testing.T) {
 	assertContains(t, got, "-exclude-rules 'assigned-secret,database-url'")
 }
 
+func TestPreCommitCanFailOnSelectedRules(t *testing.T) {
+	got := PreCommit(Options{FailOnRules: "private-key"})
+	assertContains(t, got, "-fail-on-rules 'private-key'")
+	if stringsContains(got, "-fail-on-findings") {
+		t.Fatalf("unexpected default failure policy: %s", got)
+	}
+}
+
 func assertContains(t *testing.T, value string, substring string) {
 	t.Helper()
 	if !stringsContains(value, substring) {

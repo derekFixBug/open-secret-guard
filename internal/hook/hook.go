@@ -13,6 +13,7 @@ type Options struct {
 	ExcludeRules   string
 	MinSeverity    string
 	FailOnSeverity string
+	FailOnRules    string
 	FailOnSkipped  bool
 	MaxFileBytes   int
 }
@@ -44,7 +45,11 @@ func PreCommit(options Options) string {
 	}
 	if strings.TrimSpace(options.FailOnSeverity) != "" {
 		args = append(args, "-fail-on-severity", shellQuote(options.FailOnSeverity))
-	} else {
+	}
+	if strings.TrimSpace(options.FailOnRules) != "" {
+		args = append(args, "-fail-on-rules", shellQuote(options.FailOnRules))
+	}
+	if strings.TrimSpace(options.FailOnSeverity) == "" && strings.TrimSpace(options.FailOnRules) == "" {
 		args = append(args, "-fail-on-findings")
 	}
 	if options.FailOnSkipped {

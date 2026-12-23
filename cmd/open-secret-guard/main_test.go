@@ -983,6 +983,32 @@ func TestRunScanRejectsUnsupportedFailureSeverity(t *testing.T) {
 	}
 }
 
+func TestRunScanFailsOnSelectedRulesBeforeTruncation(t *testing.T) {
+	dir := t.TempDir()
+	for name, content := range map[string]string{
+		"a.txt": "clientSecret=example-secret-value\n",
+		"z.txt": "-----BEGIN PRIVATE KEY-----\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := runScan([]string{dir, "-format", "summary", "-max-findings", "1", "-fail-on-rules", "private-key"}); err == nil || !strings.Contains(err.Error(), "private-key") {
+		t.Fatalf("expected private-key failure even with truncated output, got %v", err)
+	}
+	if err := runScan([]string{dir, "-fail-on-rules", "unknown-rule"}); err == nil || !strings.Contains(err.Error(), "unknown rule ID") {
+		t.Fatalf("expected unknown rule error, got %v", err)
+	}
+}
+
+func TestGeneratorsRejectUnknownFailureRules(t *testing.T) {
+	for _, run := range []func([]string) error{runGitHubAction, runInstallHook} {
+		if err := run([]string{"-fail-on-rules", "unknown-rule"}); err == nil || !strings.Contains(err.Error(), "unknown rule ID") {
+			t.Fatalf("expected unknown rule error, got %v", err)
+		}
+	}
+}
+
 func TestFilterReportByRulesKeepsMatchingRuleIDs(t *testing.T) {
 	report := scanner.Report{
 		Findings: []scanner.Finding{

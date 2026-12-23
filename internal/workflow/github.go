@@ -9,6 +9,7 @@ type GitHubActionsOptions struct {
 	AllowlistPath    string
 	MinSeverity      string
 	FailOnSeverity   string
+	FailOnRules      string
 	OnlyRules        string
 	ExcludeRules     string
 	Provider         string
@@ -71,7 +72,11 @@ func GitHubActions(options GitHubActionsOptions) string {
 	}
 	if strings.TrimSpace(options.FailOnSeverity) != "" {
 		scanArgs = append(scanArgs, "-fail-on-severity", shellQuote(options.FailOnSeverity))
-	} else {
+	}
+	if strings.TrimSpace(options.FailOnRules) != "" {
+		scanArgs = append(scanArgs, "-fail-on-rules", shellQuote(options.FailOnRules))
+	}
+	if strings.TrimSpace(options.FailOnSeverity) == "" && strings.TrimSpace(options.FailOnRules) == "" {
 		scanArgs = append(scanArgs, "-fail-on-findings")
 	}
 	if options.FailOnSkipped {

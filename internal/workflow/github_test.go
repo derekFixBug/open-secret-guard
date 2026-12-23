@@ -194,3 +194,10 @@ func TestGitHubActionsIncludesExcludedRules(t *testing.T) {
 		t.Fatalf("expected excluded rules in scan command:\n%s", content)
 	}
 }
+
+func TestGitHubActionsCanFailOnSelectedRules(t *testing.T) {
+	content := GitHubActions(GitHubActionsOptions{FailOnRules: "private-key,github-token"})
+	if !strings.Contains(content, "-fail-on-rules 'private-key,github-token'") || strings.Contains(content, "-fail-on-findings") {
+		t.Fatalf("unexpected failure policy:\n%s", content)
+	}
+}

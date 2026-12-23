@@ -494,6 +494,7 @@ func runGitHubAction(args []string) error {
 	allowlistPath := flags.String("allowlist", "", "allowlist path used by the scan step")
 	minSeverity := flags.String("min-severity", "", "minimum severity used by the scan step")
 	failOnSeverity := flags.String("fail-on-severity", "", "minimum severity that fails the generated scan: low, medium, high, or critical")
+	failOnRules := flags.String("fail-on-rules", "", "comma-separated rule IDs that fail the generated scan")
 	onlyRules := flags.String("only-rules", "", "comma-separated rule IDs used by the scan step")
 	excludeRules := flags.String("exclude-rules", "", "comma-separated rule IDs excluded by the scan step")
 	provider := flags.String("provider", "", "comma-separated providers used by the scan step")
@@ -531,6 +532,9 @@ func runGitHubAction(args []string) error {
 	if _, err := selectedRuleIDs(*excludeRules); err != nil {
 		return err
 	}
+	if _, err := selectedRuleIDs(*failOnRules); err != nil {
+		return err
+	}
 	if *failOnSeverity != "" {
 		if _, ok := severityRank(*failOnSeverity); !ok {
 			return fmt.Errorf("unsupported failure severity %q", *failOnSeverity)
@@ -544,6 +548,7 @@ func runGitHubAction(args []string) error {
 		AllowlistPath:    *allowlistPath,
 		MinSeverity:      *minSeverity,
 		FailOnSeverity:   *failOnSeverity,
+		FailOnRules:      *failOnRules,
 		OnlyRules:        *onlyRules,
 		ExcludeRules:     *excludeRules,
 		Provider:         *provider,
@@ -583,6 +588,7 @@ func runInstallHook(args []string) error {
 	excludeRules := flags.String("exclude-rules", "", "comma-separated rule IDs excluded by the hook scan")
 	minSeverity := flags.String("min-severity", "", "minimum severity used inside the generated hook")
 	failOnSeverity := flags.String("fail-on-severity", "", "minimum severity that fails the hook scan: low, medium, high, or critical")
+	failOnRules := flags.String("fail-on-rules", "", "comma-separated rule IDs that fail the hook scan")
 	failOnSkipped := flags.Bool("fail-on-skipped", false, "fail the hook scan when files are skipped")
 	maxFileBytes := flags.Int("max-file-bytes", 0, "maximum file size scanned by the hook; 0 uses the default")
 
@@ -598,6 +604,9 @@ func runInstallHook(args []string) error {
 		return errors.New("max-file-bytes cannot be negative")
 	}
 	if _, err := selectedRuleIDs(*excludeRules); err != nil {
+		return err
+	}
+	if _, err := selectedRuleIDs(*failOnRules); err != nil {
 		return err
 	}
 	if *minSeverity != "" {
@@ -619,6 +628,7 @@ func runInstallHook(args []string) error {
 		ExcludeRules:   *excludeRules,
 		MinSeverity:    *minSeverity,
 		FailOnSeverity: *failOnSeverity,
+		FailOnRules:    *failOnRules,
 		FailOnSkipped:  *failOnSkipped,
 		MaxFileBytes:   *maxFileBytes,
 	})
@@ -718,6 +728,7 @@ func runScan(args []string) error {
 	failOnFindings := flags.Bool("fail-on-findings", false, "exit with a non-zero status when findings are detected")
 	failOnSkipped := flags.Bool("fail-on-skipped", false, "exit with a non-zero status when files are skipped")
 	failOnSeverity := flags.String("fail-on-severity", "", "minimum severity that exits non-zero: low, medium, high, or critical")
+	failOnRules := flags.String("fail-on-rules", "", "comma-separated rule IDs that exit non-zero")
 	includeHidden := flags.Bool("include-hidden", false, "scan hidden files and directories")
 	exclude := flags.String("exclude", "", "comma-separated file or directory patterns to skip")
 	excludeFile := flags.String("exclude-file", "", "path to newline-separated file or directory patterns to skip")
@@ -740,6 +751,10 @@ func runScan(args []string) error {
 		if _, ok := severityRank(*failOnSeverity); !ok {
 			return fmt.Errorf("unsupported failure severity %q", *failOnSeverity)
 		}
+	}
+	failureRules, err := selectedRuleIDs(*failOnRules)
+	if err != nil {
+		return err
 	}
 	excludePatterns, err := loadExcludePatterns(*excludeFile)
 	if err != nil {
@@ -838,6 +853,11 @@ func runScan(args []string) error {
 	if *failOnSeverity != "" && hasFindingsAtOrAbove(failureReport, *failOnSeverity) {
 		return fmt.Errorf("findings at or above %s severity detected", *failOnSeverity)
 	}
+	for _, finding := range failureReport.Findings {
+		if failureRules[finding.RuleID] {
+			return fmt.Errorf("finding for rule %s detected", finding.RuleID)
+		}
+	}
 	if *failOnSkipped && report.SkippedFiles > 0 {
 		return fmt.Errorf("%d file(s) skipped", report.SkippedFiles)
 	}
@@ -866,7 +886,7 @@ func normalizeScanArgs(args []string) []string {
 				index++
 				flagArgs = append(flagArgs, args[index])
 			}
-		case "-allowlist", "-min-severity", "-fail-on-severity", "-only-rules", "-exclude-rules", "-provider", "-max-file-bytes", "-max-findings", "-expires-on":
+		case "-allowlist", "-min-severity", "-fail-on-severity", "-fail-on-rules", "-only-rules", "-exclude-rules", "-provider", "-max-file-bytes", "-max-findings", "-expires-on":
 			flagArgs = append(flagArgs, arg)
 			if index+1 < len(args) {
 				index++
@@ -964,7 +984,7 @@ func normalizeInstallHookArgs(args []string) []string {
 	for index := 0; index < len(args); index++ {
 		arg := args[index]
 		switch arg {
-		case "-output", "-command", "-allowlist", "-exclude", "-exclude-file", "-exclude-rules", "-min-severity", "-fail-on-severity", "-max-file-bytes":
+		case "-output", "-command", "-allowlist", "-exclude", "-exclude-file", "-exclude-rules", "-min-severity", "-fail-on-severity", "-fail-on-rules", "-max-file-bytes":
 			flagArgs = append(flagArgs, arg)
 			if index+1 < len(args) {
 				index++
@@ -1744,6 +1764,7 @@ Flags:
   -fail-on-findings       Exit non-zero when findings are detected
   -fail-on-skipped        Exit non-zero when files are skipped
   -fail-on-severity level Exit non-zero for findings at or above low|medium|high|critical
+  -fail-on-rules ids      Exit non-zero for findings matching these rule IDs
   -min-severity level     Only report findings at or above low|medium|high|critical
   -only-rules ids         Only report findings for the given comma-separated rule IDs
   -exclude-rules ids      Exclude findings for the given comma-separated rule IDs
