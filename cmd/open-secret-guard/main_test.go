@@ -724,6 +724,7 @@ func TestSummaryReportIncludesCountsWithoutMatches(t *testing.T) {
 		"high: 2",
 		"github-token: 2",
 		"private-key: 1",
+		"By provider:\ngeneric: 1\ngithub: 2\n",
 	} {
 		if !strings.Contains(summary, item) {
 			t.Fatalf("expected summary to contain %q:\n%s", item, summary)
@@ -731,6 +732,12 @@ func TestSummaryReportIncludesCountsWithoutMatches(t *testing.T) {
 	}
 	if strings.Contains(summary, "never-print-this") {
 		t.Fatalf("summary should not contain redacted matches:\n%s", summary)
+	}
+}
+
+func TestSummaryTextOmitsProviderSectionWithoutFindings(t *testing.T) {
+	if got := summaryText(scanner.Report{}); strings.Contains(got, "By provider:") {
+		t.Fatalf("empty summary should omit provider counts:\n%s", got)
 	}
 }
 

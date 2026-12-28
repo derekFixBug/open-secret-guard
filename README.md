@@ -335,7 +335,7 @@ Export rule metadata as CSV for a spreadsheet or audit inventory:
 open-secret-guard rules -format csv > open-secret-guard-rules.csv
 ```
 
-Print a CI-friendly scan summary without paths or matched values:
+Print a CI-friendly scan summary with counts by severity, rule, and provider, without paths or matched values:
 
 ```sh
 open-secret-guard scan . -format summary

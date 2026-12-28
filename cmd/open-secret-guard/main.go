@@ -1563,12 +1563,7 @@ func allowlistSuggestionJSON(report scanner.Report, expiresOn string) (string, e
 }
 
 func summaryText(report scanner.Report) string {
-	severityCounts := make(map[string]int)
-	ruleCounts := make(map[string]int)
-	for _, finding := range report.Findings {
-		severityCounts[finding.Severity]++
-		ruleCounts[finding.RuleID]++
-	}
+	summary := buildScanSummary(report)
 
 	lines := []string{
 		fmt.Sprintf("Scanned files: %d", report.ScannedFiles),
@@ -1585,23 +1580,27 @@ func summaryText(report scanner.Report) string {
 
 	lines = append(lines, "", "By severity:")
 	for _, severity := range []string{"critical", "high", "medium", "low"} {
-		if count := severityCounts[severity]; count > 0 {
+		if count := summary.BySeverity[severity]; count > 0 {
 			lines = append(lines, fmt.Sprintf("%s: %d", severity, count))
 		}
 	}
 
-	ruleIDs := make([]string, 0, len(ruleCounts))
-	for ruleID := range ruleCounts {
-		ruleIDs = append(ruleIDs, ruleID)
-	}
-	sort.Strings(ruleIDs)
-
-	lines = append(lines, "", "By rule:")
-	for _, ruleID := range ruleIDs {
-		lines = append(lines, fmt.Sprintf("%s: %d", ruleID, ruleCounts[ruleID]))
-	}
-
+	lines = appendSummaryCounts(lines, "By rule:", summary.ByRule)
+	lines = appendSummaryCounts(lines, "By provider:", summary.ByProvider)
 	return strings.Join(lines, "\n") + "\n"
+}
+
+func appendSummaryCounts(lines []string, heading string, counts map[string]int) []string {
+	keys := make([]string, 0, len(counts))
+	for key := range counts {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	lines = append(lines, "", heading)
+	for _, key := range keys {
+		lines = append(lines, fmt.Sprintf("%s: %d", key, counts[key]))
+	}
+	return lines
 }
 
 type scanSummary struct {
@@ -1615,7 +1614,7 @@ type scanSummary struct {
 	ByRule            map[string]int `json:"byRule"`
 }
 
-func summaryJSON(report scanner.Report) (string, error) {
+func buildScanSummary(report scanner.Report) scanSummary {
 	providersByRule := make(map[string]string, len(scanner.Rules()))
 	for _, rule := range scanner.Rules() {
 		providersByRule[rule.ID] = rule.Provider
@@ -1639,7 +1638,11 @@ func summaryJSON(report scanner.Report) (string, error) {
 		summary.ByProvider[provider]++
 		summary.ByRule[finding.RuleID]++
 	}
-	output, err := json.MarshalIndent(summary, "", "  ")
+	return summary
+}
+
+func summaryJSON(report scanner.Report) (string, error) {
+	output, err := json.MarshalIndent(buildScanSummary(report), "", "  ")
 	if err != nil {
 		return "", err
 	}
