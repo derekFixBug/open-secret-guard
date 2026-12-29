@@ -159,6 +159,19 @@ func TestRunInstallHookRejectsUnsupportedMinimumSeverity(t *testing.T) {
 	}
 }
 
+func TestRuleIDsText(t *testing.T) {
+	rules := []scanner.RuleMetadata{
+		{ID: "github-token", Provider: "github"},
+		{ID: "private-key", Severity: "critical"},
+	}
+	if got := ruleIDsText(rules); got != "github-token\nprivate-key\n" {
+		t.Fatalf("expected one rule ID per line, got %q", got)
+	}
+	if got := ruleIDsText(nil); got != "" {
+		t.Fatalf("expected no output without rules, got %q", got)
+	}
+}
+
 func TestRunRulesRejectsArguments(t *testing.T) {
 	if err := runRules([]string{"extra"}); err == nil {
 		t.Fatal("expected rules command to reject arguments")

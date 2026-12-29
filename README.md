@@ -298,6 +298,12 @@ Return the rule metadata as JSON for scripts or CI configuration:
 open-secret-guard rules -format json
 ```
 
+Print only rule IDs, one per line, for shell scripts:
+
+```sh
+open-secret-guard rules -provider github,gitlab -format ids
+```
+
 Only list rules at or above a severity level:
 
 ```sh

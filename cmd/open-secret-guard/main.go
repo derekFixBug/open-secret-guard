@@ -438,7 +438,7 @@ func runRules(args []string) error {
 	flags := flag.NewFlagSet("rules", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
 
-	format := flags.String("format", "text", "output format: text, json, markdown, or csv")
+	format := flags.String("format", "text", "output format: text, json, markdown, csv, or ids")
 	minSeverity := flags.String("min-severity", "", "minimum severity to list: low, medium, high, or critical")
 	provider := flags.String("provider", "", "comma-separated providers to list")
 	onlyRules := flags.String("only-rules", "", "comma-separated rule IDs to list")
@@ -466,6 +466,9 @@ func runRules(args []string) error {
 	}
 	rules = searchRuleMetadata(rules, *search)
 	switch *format {
+	case "ids":
+		_, err := fmt.Print(ruleIDsText(rules))
+		return err
 	case "text":
 		for _, rule := range rules {
 			fmt.Printf("%s\t%s\t%s\t%s\n", rule.ID, rule.Provider, rule.Severity, rule.Message)
@@ -484,6 +487,15 @@ func runRules(args []string) error {
 		return fmt.Errorf("unsupported format %q", *format)
 	}
 	return nil
+}
+
+func ruleIDsText(rules []scanner.RuleMetadata) string {
+	var output strings.Builder
+	for _, rule := range rules {
+		output.WriteString(rule.ID)
+		output.WriteByte('\n')
+	}
+	return output.String()
 }
 
 func runGitHubAction(args []string) error {
@@ -1758,7 +1770,7 @@ Usage:
   open-secret-guard 1password-template <env-example-file> -vault <vault> -item <item> [-output .env.1password] [-preserve-references]
   open-secret-guard github-action [-output .github/workflows/secret-guard.yml] [-provider github,gitlab] [-branches main,develop] [-schedule '0 9 * * 1'] [-manual-trigger] [-cancel-in-progress] [-fail-on-skipped] [-sarif-output open-secret-guard.sarif] [-scan-paths cmd,internal] [-exclude examples,testdata] [-exclude-file .open-secret-guard.exclude] [-trigger-paths cmd/**,internal/**] [-max-file-bytes 8388608] [-max-findings 20] [-timeout-minutes 20]
   open-secret-guard install-hook [-output .git/hooks/pre-commit] [-allowlist .open-secret-guard.allowlist] [-exclude examples,testdata] [-exclude-file .open-secret-guard.exclude] [-min-severity medium] [-fail-on-severity high] [-fail-on-skipped] [-max-file-bytes 8388608]
-  open-secret-guard rules [-format text|json|markdown|csv] [-min-severity low|medium|high|critical] [-provider github,gitlab] [-only-rules ids] [-search query]
+  open-secret-guard rules [-format text|json|markdown|csv|ids] [-min-severity low|medium|high|critical] [-provider github,gitlab] [-only-rules ids] [-search query]
   open-secret-guard version | --version | -version
   open-secret-guard scan [path ...] [flags]
 
